@@ -51,8 +51,8 @@ def model_analysis(df, engine):
         raise ValueError("Analysis data must contain either 'year' or 'refyear'.")
     gdp_df = analysis_df[["iso", "year", "gdp"]].drop_duplicates()
     trade_scores = TradeExpScore(analysis_df)
-    tdi_results = trade_scores.calculate_tdi(gdp_df)
     tes_results = trade_scores.calculate_tes(gdp_df)
+    tdi_results = trade_scores.aggregate_tdi(tes_results)
     return engine, tdi_results, tes_results
 
 def run_swat():

@@ -14,6 +14,8 @@ import warnings
 
 warnings.filterwarnings('ignore')
 
+# Orchestrate, parametrise and visualise models and analytical engine outputs
+
 class ECModels:
     def __init__(self, df, pca_results):
         self.df = df
@@ -52,7 +54,7 @@ class ECModels:
         } # return as variable
         
     def run_forecasting(self):
-        pass # Placeholder for ARIMA, SARIMA, Prophet, etc. | train-test split
+        pass # Optional placeholder for ARIMA, SARIMA, Prophet, etc. | train-test split
     
     def run_game_theory(self):
         pass # Placeholder for Stackelberg / Game Theory models

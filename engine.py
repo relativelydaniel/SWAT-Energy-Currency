@@ -339,6 +339,11 @@ class TradeExpScore:
     def calculate_tdi(self, gdp_df):
         """Aggregate the China-bilateral energy TES rows into one country-year index."""
         tes_results = self.calculate_tes(gdp_df)
+        return self.aggregate_tdi(tes_results)
+
+    @staticmethod
+    def aggregate_tdi(tes_results):
+        """Aggregate precomputed energy TES rows into a country-year index."""
         tdi_results = (
             tes_results.groupby(["iso", "year"], as_index=False).agg(
                 imports=("imports", "sum"),
@@ -482,7 +487,30 @@ class TradeExpScore:
         ).reset_index(drop=True)
         
     
-    def json_dc(self): 
-        return { 
-                
-            } # placeholders
+    @staticmethod
+    def _json_records(dataframe):
+        if dataframe is None:
+            return None
+        return json.loads(
+            dataframe.to_json(orient="records", date_format="iso")
+        )
+
+    def json_dc(self, tdi_results=None, tes_results=None):
+        """Return synchronized data and optional indices in JSON-compatible form."""
+        return {
+            "schema_version": 1,
+            "metadata": {
+                "trade_partner": "China",
+                "energy_products": {
+                    "854143": "solar_pv",
+                    "271600": "electricity",
+                },
+                "tdi_definition": (
+                    "Bilateral trade intensity for the configured energy "
+                    "products traded with China; not standard all-partner TDI."
+                ),
+            },
+            "matrix": self._json_records(self.df),
+            "tdi": self._json_records(tdi_results),
+            "tes": self._json_records(tes_results),
+        }

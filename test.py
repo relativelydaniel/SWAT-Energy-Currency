@@ -2,6 +2,7 @@
 import pytest
 import pandas as pd
 import numpy as np
+import json
 import os
 import requests
 from unittest.mock import MagicMock
@@ -351,7 +352,7 @@ def test_trade_exposure_score_rejects_missing_gdp_for_any_scored_year():
         TradeExpScore(trade).calculate_tes(gdp)
 
 
-def test_model_analysis_accepts_refyear_only_trade_frame():
+def test_model_analysis_accepts_refyear_only_trade_frame(monkeypatch):
     df = pd.DataFrame(
         {
             "iso": ["GHA", "GHA"],
@@ -364,8 +365,20 @@ def test_model_analysis_accepts_refyear_only_trade_frame():
         }
     )
 
+    original_calculate_tes = TradeExpScore.calculate_tes
+    tes_call_count = 0
+
+    def count_tes_calculations(self, gdp_df):
+        nonlocal tes_call_count
+        tes_call_count += 1
+        return original_calculate_tes(self, gdp_df)
+
+    monkeypatch.setattr(
+        TradeExpScore, "calculate_tes", count_tes_calculations
+    )
     _, tdi_result, tes_result = model_analysis(df, engine=None)
 
+    assert tes_call_count == 1
     assert tdi_result.loc[0, "year"] == 2022
     assert tdi_result.loc[0, "imports"] == 30.0
     assert tdi_result.loc[0, "tdi"] == 3.0
@@ -374,6 +387,12 @@ def test_model_analysis_accepts_refyear_only_trade_frame():
         "electricity": 1.0,
         "solar_pv": 2.0,
     }
+    standalone_tdi = TradeExpScore(df).calculate_tdi(
+        df[["iso", "refyear", "gdp"]]
+        .rename(columns={"refyear": "year"})
+        .drop_duplicates()
+    )
+    assert standalone_tdi.loc[0, "tdi"] == 3.0
 
 
 def test_fetch_all_includes_normalized_gdp_rows(mock_env_variables, monkeypatch):
@@ -567,6 +586,33 @@ def test_speartests_rounds_all_numeric_results_to_four_decimals(capsys):
             assert f"{value:.4f}" in output
 
     assert "Residuals:" in output
+
+
+def test_engine_json_contains_matrix_and_optional_indices():
+    trade_scores = TradeExpScore(
+        pd.DataFrame(
+            {
+                "iso": ["GHA"],
+                "year": [2022],
+                "gdp": [1000.0],
+                "missing_value": [np.nan],
+            }
+        )
+    )
+    tdi = pd.DataFrame(
+        {"iso": ["GHA"], "year": [2022], "tdi": [2.0]}
+    )
+    tes = pd.DataFrame(
+        {"iso": ["GHA"], "year": [2022], "tes": [2.0]}
+    )
+
+    payload = trade_scores.json_dc(tdi_results=tdi, tes_results=tes)
+    serialized = json.dumps(payload, allow_nan=False)
+
+    assert payload["matrix"][0]["missing_value"] is None
+    assert payload["tdi"][0]["tdi"] == 2.0
+    assert payload["tes"][0]["tes"] == 2.0
+    assert json.loads(serialized)["schema_version"] == 1
 
 
 def test_gdp_fetch_failure_does_not_silently_continue_without_gdp(
