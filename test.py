@@ -354,22 +354,26 @@ def test_trade_exposure_score_rejects_missing_gdp_for_any_scored_year():
 def test_model_analysis_accepts_refyear_only_trade_frame():
     df = pd.DataFrame(
         {
-            "iso": ["GHA"],
-            "refyear": [2022],
-            "partnercode": [156],
-            "cmdcode": [854143.0],
-            "flowcode": ["M"],
-            "primaryvalue": [20.0],
-            "gdp": [1000.0],
+            "iso": ["GHA", "GHA"],
+            "refyear": [2022, 2022],
+            "partnercode": [156, 156],
+            "cmdcode": [854143.0, 271600.0],
+            "flowcode": ["M", "M"],
+            "primaryvalue": [20.0, 10.0],
+            "gdp": [1000.0, 1000.0],
         }
     )
 
     _, tdi_result, tes_result = model_analysis(df, engine=None)
 
     assert tdi_result.loc[0, "year"] == 2022
-    assert tdi_result.loc[0, "tdi"] == 2.0
+    assert tdi_result.loc[0, "imports"] == 30.0
+    assert tdi_result.loc[0, "tdi"] == 3.0
     assert tes_result.loc[0, "year"] == 2022
-    assert tes_result.loc[0, "tes"] == 2.0
+    assert tes_result.set_index("energy_type")["tes"].to_dict() == {
+        "electricity": 1.0,
+        "solar_pv": 2.0,
+    }
 
 
 def test_fetch_all_includes_normalized_gdp_rows(mock_env_variables, monkeypatch):
