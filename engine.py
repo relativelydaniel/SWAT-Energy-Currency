@@ -334,6 +334,7 @@ class TradeExpScore:
 
         return pca_results, scaled
         
+    # Add Trade Exposure Score and core (base) Trade Dependency Index (TDI) calculations
     
     def calculate_tes(self, gdp_df):
         """Calculate bilateral TES by country, energy type, and year.
