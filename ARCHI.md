@@ -45,7 +45,7 @@ Safeguards:
 - Trade values and GDP must use comparable currency units and compatible nominal/real definitions.
 - Report imports, exports, net imports and combined gross trade alongside TES.
 - Distinguish observed zero trade from unreported/unavailable trade.
-- Validate one GDP value per country-year and a positive denominator.
+- Validating one GDP value per country-year and a positive denominator.
 - Document that the selected HS codes do not represent the entirety of national energy systems.
 
 ### TES output (Stats)

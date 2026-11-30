@@ -334,8 +334,26 @@ class TradeExpScore:
 
         return pca_results, scaled
         
-    # Add Trade Exposure Score and core (base) Trade Dependency Index (TDI) calculations
-    
+    # This bilateral index covers only the configured energy products traded
+    # with China; it is not the standard all-partner Trade Dependency Index.
+    def calculate_tdi(self, gdp_df):
+        """Aggregate the China-bilateral energy TES rows into one country-year index."""
+        tes_results = self.calculate_tes(gdp_df)
+        tdi_results = (
+            tes_results.groupby(["iso", "year"], as_index=False).agg(
+                imports=("imports", "sum"),
+                exports=("exports", "sum"),
+                total_trade=("total_trade", "sum"),
+                gdp=("gdp", "first"),
+            )
+        )
+        tdi_results["tdi"] = (
+            100 * tdi_results["total_trade"] / tdi_results["gdp"]
+        )
+        return tdi_results.sort_values(
+            ["iso", "year"]
+        ).reset_index(drop=True)
+        
     def calculate_tes(self, gdp_df):
         """Calculate bilateral TES by country, energy type, and year.
 

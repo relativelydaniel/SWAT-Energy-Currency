@@ -364,10 +364,12 @@ def test_model_analysis_accepts_refyear_only_trade_frame():
         }
     )
 
-    _, result = model_analysis(df, engine=None)
+    _, tdi_result, tes_result = model_analysis(df, engine=None)
 
-    assert result.loc[0, "year"] == 2022
-    assert result.loc[0, "tes"] == 2.0
+    assert tdi_result.loc[0, "year"] == 2022
+    assert tdi_result.loc[0, "tdi"] == 2.0
+    assert tes_result.loc[0, "year"] == 2022
+    assert tes_result.loc[0, "tes"] == 2.0
 
 
 def test_fetch_all_includes_normalized_gdp_rows(mock_env_variables, monkeypatch):

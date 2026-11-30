@@ -40,7 +40,7 @@ def trilateral_analysis():
         return False
 
 def model_analysis(df, engine):
-    print("\nCommencing Trade Exposure Score analysis...")
+    print("\nCommencing Trade analysis...")
     if "gdp" not in df.columns:
         raise ValueError("Required GDP data is missing from the analysis table.")
 
@@ -50,8 +50,10 @@ def model_analysis(df, engine):
     if "year" not in analysis_df.columns:
         raise ValueError("Analysis data must contain either 'year' or 'refyear'.")
     gdp_df = analysis_df[["iso", "year", "gdp"]].drop_duplicates()
-    tes_results = TradeExpScore(analysis_df).calculate_tes(gdp_df)
-    return engine, tes_results
+    trade_scores = TradeExpScore(analysis_df)
+    tdi_results = trade_scores.calculate_tdi(gdp_df)
+    tes_results = trade_scores.calculate_tes(gdp_df)
+    return engine, tdi_results, tes_results
 
 def run_swat():
     
@@ -66,7 +68,7 @@ def run_swat():
 
     df = engine.df
     try:
-        engine, tes_results = model_analysis(df, engine)
+        engine, tdi_results, tes_results = model_analysis(df, engine)
     except ValueError as e:
         print(
             "\nSWAT Fatal: Application dashboard execution halted due to "
@@ -75,6 +77,9 @@ def run_swat():
         return
 
     print("\nSWAT Success: Trade Exposure Score analysis completed.")
+    print("\nChina-bilateral energy trade intensity by country and year:")
+    print(tdi_results.to_string(index=False))
+    print("\nChina-bilateral energy TES by country, year, and energy type:")
     print(tes_results.to_string(index=False))
         
 if __name__ == "__main__":
