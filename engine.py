@@ -110,9 +110,8 @@ class DataEngine:
         print(f"Dimensions: {self.df.shape}")
         print(self.df.head(20))
         
-        self.meta_clean()
+        df = self.meta_clean(df).copy() # Subsequent calculations use the cleaned dataframe
         
-        df = self.df.copy()
         metadata = ['typecode', 'freqcode', 'iso']        
         df = df.drop(columns=metadata, errors='ignore')
         df = df.select_dtypes(include=[np.number])
