@@ -10,7 +10,10 @@ import sympy as sp
 import json
 import warnings
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 warnings.filterwarnings('ignore')
+
+SYNCED_DATA_PATH = Path(__file__).resolve().parent / "data" / "processed" / "synced_data.csv"
 
 
 # DataEngine is a composition class for orchestrating the math
@@ -45,15 +48,31 @@ class DataEngine:
             
             dbnomics_df = dbnomics.copy()
             dbnomics_df['year'] = dbnomics_df['year'].astype(int)
-            
-            # In engine.py inside sync_matrix():
+            dbnomics_df['iso'] = (
+                dbnomics_df['iso'].astype(str).str.upper().str.strip()
+            )
+            duplicate_keys = ['iso', 'year', 'type']
+            duplicate_mask = dbnomics_df.duplicated(
+                subset=duplicate_keys, keep=False
+            )
+            if duplicate_mask.any():
+                print(
+                    "Warning: Resolving "
+                    f"{int(duplicate_mask.sum())} duplicate macro observations; "
+                    "keeping the first non-null value for each country, year, "
+                    "and indicator."
+                )
 
-            db_pivot = dbnomics_df.pivot_table(
+            dbnomics_df = (
+                dbnomics_df.dropna(subset=['value'])
+                .drop_duplicates(subset=duplicate_keys, keep='first')
+            )
+            db_pivot = dbnomics_df.pivot(
                 index=['year', 'iso'],
                 columns='type',
-                values='value',
-                aggfunc='first'
+                values='value'
             ).reset_index()
+            db_pivot.columns.name = None
 
             # GUARD: Guarantee required macro columns exist in db_pivot
             for required_col in [
@@ -71,7 +90,6 @@ class DataEngine:
                 raise ValueError("UN Comtrade data is missing the required 'iso' column.")
 
             uncom_df['iso'] = uncom_df['iso'].astype(str).str.upper().str.strip()
-            db_pivot['iso'] = db_pivot['iso'].astype(str).str.upper().str.strip()
 
             merged_df = uncom_df.merge(
                 db_pivot,
@@ -83,8 +101,11 @@ class DataEngine:
             if merged_df.empty:
                 raise ValueError("No trade and macroeconomic rows matched after synchronization.")
 
+            SYNCED_DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+            merged_df.to_csv(SYNCED_DATA_PATH, index=False)
             self.df = merged_df
             print(f"-> Matrix synchronized successfully! Matrix shape: {self.df.shape}")
+            return self.df
         except Exception as e:
             raise RuntimeError(f"Data synchronization failed: {e}")
         

@@ -462,7 +462,13 @@ def test_fetch_all_rejects_empty_world_bank_data_without_cache(
         fetcher.fetch_all()
 
 
-def test_gdp_observation_survives_engine_pivot_and_trade_join():
+def test_gdp_observation_survives_engine_pivot_and_trade_join(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "engine.SYNCED_DATA_PATH", tmp_path / "synced_data.csv"
+    )
+
     class MockCleaner:
         def fetch_api(self, countries):
             return pd.DataFrame(
@@ -502,7 +508,13 @@ def test_gdp_observation_survives_engine_pivot_and_trade_join():
     assert matching.iloc[0]["inflation"] == 5.0
 
 
-def test_current_account_balance_reaches_matching_trade_rows():
+def test_current_account_balance_reaches_matching_trade_rows(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "engine.SYNCED_DATA_PATH", tmp_path / "synced_data.csv"
+    )
+
     class MockCleaner:
         def fetch_api(self, countries):
             return pd.DataFrame(
@@ -539,6 +551,55 @@ def test_current_account_balance_reaches_matching_trade_rows():
     matching = engine.df.query("iso == 'NGA' and year == 2014")
     assert matching.iloc[0]["current_account_balance"] == -10e9
     assert matching.iloc[0]["gdp"] == 500e9
+
+
+def test_engine_resolves_duplicate_macro_rows_and_saves_csv_backup(
+    tmp_path, monkeypatch
+):
+    class MockCleaner:
+        def fetch_api(self, countries):
+            return pd.DataFrame(
+                {
+                    "iso": ["GHA"],
+                    "refyear": [2022],
+                    "partnercode": [156],
+                    "cmdcode": ["854143"],
+                    "flowcode": ["M"],
+                    "primaryvalue": [50.0],
+                }
+            )
+
+        def connect_database(self):
+            pass
+
+    class MockFetcher:
+        def fetch_all(self):
+            return pd.DataFrame(
+                {
+                    "iso": ["gha", "GHA", "GHA", "GHA"],
+                    "year": [2022, 2022, 2022, 2022],
+                    "type": ["gdp", "gdp", "inflation", "inflation"],
+                    "value": [None, 2000.0, 5.0, 6.0],
+                }
+            )
+
+        def connect_database(self):
+            pass
+
+    backup_path = tmp_path / "processed" / "synced_data.csv"
+    monkeypatch.setattr("engine.SYNCED_DATA_PATH", backup_path)
+    engine = DataEngine(cleaner=MockCleaner(), fetcher=MockFetcher())
+
+    synced_df = engine.sync_matrix({288: "GHA"})
+
+    assert synced_df.loc[0, "gdp"] == 2000.0
+    assert synced_df.loc[0, "inflation"] == 5.0
+    assert backup_path.exists()
+    saved_df = pd.read_csv(backup_path)
+    assert len(saved_df) == 1
+    assert saved_df.loc[0, "iso"] == "GHA"
+    assert saved_df.loc[0, "gdp"] == 2000.0
+    assert saved_df.loc[0, "inflation"] == 5.0
 
 
 def test_speartests_handles_missing_optional_trade_measures():
