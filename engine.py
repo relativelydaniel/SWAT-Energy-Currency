@@ -131,7 +131,7 @@ class DataEngine:
         print(f"Dimensions: {self.df.shape}")
         print(self.df.head(20))
         
-        df = self.meta_clean(df).copy() # Subsequent calculations use the cleaned dataframe
+        df = self.meta_clean().copy() # Subsequent calculations use the cleaned dataframe
         
         metadata = ['typecode', 'freqcode', 'iso']        
         df = df.drop(columns=metadata, errors='ignore')

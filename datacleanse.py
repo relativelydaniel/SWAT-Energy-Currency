@@ -10,6 +10,25 @@ from email.utils import parsedate_to_datetime
 from config import COMTRADE_PARTNER_CODE, COUNTRY_ISO_MAP
 from sqlalchemy import create_engine
 
+
+def standardise_dataframe_columns(df):
+    if df is not None and len(df.columns):
+        df.columns = (
+            df.columns.astype(str).str.strip()
+            .str.replace(r"\s+", "_", regex=True)
+            .str.replace(r"[–-]", "_", regex=True)
+            .str.lower()
+        )
+    return df
+
+
+def fill_numeric_missing_values(df):
+    numeric_columns = df.select_dtypes(include=[np.number]).columns
+    if len(numeric_columns):
+        df[numeric_columns] = df[numeric_columns].fillna(0)
+    return df
+
+
 class DataCleaner:
     def __init__(self, db_path=None, api_url=None, api_key=None, countries=None):
         self.engine = create_engine(db_path) if db_path else None
@@ -106,7 +125,11 @@ class DataCleaner:
                         fetch_errors.append(f"{country}: {e}")
                     break
             if country_data is not None:
-                country_iso_map = {288: "GHA", 566: "NGA", 156: "CHN"}
+                country_iso_map = {
+                    int(code): iso
+                    for code, iso in COUNTRY_ISO_MAP.items()
+                }
+                country_iso_map[COMTRADE_PARTNER_CODE] = "CHN"
                 country_data["iso"] = country_iso_map.get(int(country), "UNKNOWN")
                 frames.append(country_data)
                 print(f"Successfully fetched {country}")
@@ -116,7 +139,7 @@ class DataCleaner:
             self.is_from_fallback = False
             self.df = pd.concat(frames, ignore_index=True)
             self.standardise_columns()
-            self.clean_data()
+            self.clean_data(preserve_columns={"refyear"})
             return self.df
         else:
             try:
@@ -175,17 +198,9 @@ class DataCleaner:
                 ) from db_error
     
     def standardise_columns(self):
-        if self.df is not None and not self.df.empty:
-            self.df.columns = (
-                self.df.columns.str.strip()
-                .str.replace(' ', '_')
-                .str.replace('–', '_')
-                .str.replace('-', '_')
-                .str.lower()
-            )
-        return self.df
+        return standardise_dataframe_columns(self.df)
 
-    def clean_data(self):
+    def clean_data(self, preserve_columns=None):
         print("\n--- Data Audit ft. First 10 rows ---")
         print(f"Initial Dimensions: {self.df.shape}")
         print(self.df.head())
@@ -195,12 +210,22 @@ class DataCleaner:
         print(self.df.dtypes)
         print(self.df.info())
         
+        preserve_columns = set(preserve_columns or [])
         metadata_cols = [
             'refperiodid', 'refmonth', 'partner2code',
             'motcode', 'qtyunitcode', 'altqtyunitcode', 'legacyestimationflag'
         ]
         
+        fill_numeric_missing_values(self.df)
         self.df = self.df.drop(columns=metadata_cols, errors='ignore') # removes redundant metadata columns
+        self.df = self.df.drop(
+            columns=[
+                column
+                for column in ("refyear",)
+                if column in self.df.columns and column not in preserve_columns
+            ],
+            errors="ignore",
+        )
         self.df = self.df.dropna(axis=1, how='all') # also drops columns that are entirely NaN
         self.df = self.df.loc[:, (self.df != 0).any(axis=0)] 
         print(f"Post Audit and Clean: {self.df.shape}")
@@ -403,6 +428,7 @@ class Fetcher():
         # Add this right after fetching DB Nomics data:
         print("DB Nomics Unique Data Types:", self.df['type'].unique())
         
+        fill_numeric_missing_values(self.df)
         self.df = self.df.dropna(axis=1, how='all')
         self.df = self.df.loc[:, (self.df != 0).any(axis=0)]
         
@@ -411,15 +437,7 @@ class Fetcher():
         return self.df
         
     def standardise_columns(self):
-        if self.df is not None and not self.df.empty:
-            self.df.columns = (
-                self.df.columns.str.strip()
-                .str.replace(' ', '_')
-                .str.replace('–', '_')
-                .str.replace('-', '_')
-                .str.lower()
-            )
-        return self.df
+        return standardise_dataframe_columns(self.df)
     
     def connect_database(self, db_path = None): 
         if self.df is None or self.df.empty:

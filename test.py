@@ -719,6 +719,26 @@ def test_nans(mock_env_variables, sample_uncom_df):
     
     # Assert specific metadata items are excluded
     assert 'refyear' not in cleaner.df.columns
+
+
+def test_engine_run_stats_uses_cleaned_matrix():
+    engine = DataEngine(
+        cleaner=MagicMock(),
+        fetcher=MagicMock(),
+    )
+    engine.df = pd.DataFrame(
+        {
+            "iso": ["GHA", "NGA"],
+            "primaryvalue": [10.0, 20.0],
+            "inflation": [5.0, 7.0],
+        }
+    )
+
+    result = engine.run_stats()
+
+    assert result is not None
+    assert "primaryvalue" in result.columns
+    assert "inflation" in result.columns
     
 def test_engine_sync(mock_env_variables, sample_uncom_df, sample_dbnomics_df):
     # Validates that the engine correctly merges UN Comtrade and DBNomics data into a unified DataFrame.
