@@ -1,6 +1,6 @@
 # MACRO ENERGY x CURRENCY CASE STUDY
 
-Data Science project that emphasises on API maintenance, ETL, and Exploratory Data Analysis to make conditional scenarios in a game theoretic setting. 
+Data Science project that emphasises on API maintenance, ETL, and Exploratory Data Analysis to make conditional scenarios in a game theoretic setting. Will include models in currency
 
 Players: China, Nigeria and Ghana
 
